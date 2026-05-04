@@ -1,0 +1,102 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>ST‑PII Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 24px;
+        }
+
+        .row {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        .card {
+            border: 1px solid #ddd;
+            padding: 14px 16px;
+            border-radius: 8px;
+        }
+
+        input, button {
+            padding: 6px;
+            font-size: 14px;
+        }
+
+        label {
+            margin-right: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h2>Short‑Term Policy Idiot Index</h2>
+    <form method="get" action="/dashboard">
+        <div class="card">
+            <label><b>City:</b></label><br>
+            <input list="cities" name="location" value="{{ city }}" style="width:360px">
+            <datalist id="cities">
+                {% for c in cities %}
+                <option value="{{ c }}"></option>
+                {% endfor %}
+            </datalist>
+            <br><br><b>Mode:</b><br>
+            <label>
+                <input type="radio" name="mode" value="A" {% if mode= ="A" %}checked{% endif %}> A – Raw
+            </label>
+            <label>
+                <input type="radio" name="mode" value="B" {% if mode= ="B" %}checked{% endif %}> B – Log
+            </label>
+            <label>
+                <input type="radio" name="mode" value="C" {% if mode= ="C" %}checked{% endif %}> C – Capped
+            </label>
+            <br><br>
+            <button type="submit">Update</button>
+        </div>
+    </form>
+
+    <div class="row">
+        <div class="card">
+            <h3 style="margin-top:0;">{{ city }}</h3>
+            <p><b>Current:</b> {{ "%.1f"|format(score) }} → {{ "%.1f"|format(factor) }}×</p>
+            <p><b>After fix:</b> {{ "%.1f"|format(fixed_score) }} → {{ "%.1f"|format(fixed_factor) }}×</p>
+        </div>
+        <div class="card" style="flex:1; min-width:520px;">
+            <canvas id="curve" width="900" height="450"></canvas>
+        </div>
+    </div>
+
+    <script>
+const mode = {{ mode|tojson }};
+const currentScore = {{ score|int }};
+const currentFactor = {{ factor|tojson }};
+const fixedScore = {{ fixed_score|int }};
+const fixedFactor = {{ fixed_factor|tojson }};
+
+const scores = Array.from({length: 99}, (_, i) => i + 1);
+const rawFactors = scores.map(s => 100 / (100 - s));
+
+let factors = rawFactors;
+let yType = "linear";
+if (mode === "B") yType = "logarithmic";
+if (mode === "C") factors = rawFactors.map(f => Math.min(f, 100));
+
+new Chart(document.getElementById("curve"), {
+  type: "line",
+  data: {
+    labels: scores,
+    datasets: [
+      { label: "Curve", data: factors, borderColor: "blue", borderWidth: 2, fill: false, pointRadius: 0 },
+      { label: "Current", data: scores.map(s => s === currentScore ? currentFactor : null), borderColor: "red", pointRadius: 6, showLine: false },
+      { label: "After Fix", data: scores.map(s => s === fixedScore ? fixedFactor : null), borderColor: "green", pointRadius: 6, showLine: false }
+    ]
+  },
+  options: { scales: { y: { type: yType } } }
+});
+    </script>
+</body>
+</html>
